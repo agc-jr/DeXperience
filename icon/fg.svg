@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="112 100 800 800">
+  <!-- monitor -->
+  <rect x="172" y="236" width="680" height="450" rx="48" fill="#1b2f45" stroke="#4fc3f7" stroke-width="22"/>
+  <rect x="452" y="694" width="120" height="58" fill="#4fc3f7"/>
+  <rect x="352" y="746" width="320" height="34" rx="17" fill="#4fc3f7"/>
+  <!-- the four choices -->
+  <rect x="222" y="284" width="280" height="170" rx="22" fill="#3fbf6f"/>
+  <rect x="522" y="284" width="280" height="170" rx="22" fill="#e2534a"/>
+  <rect x="222" y="472" width="280" height="170" rx="22" fill="#3b7dd8"/>
+  <rect x="522" y="472" width="280" height="170" rx="22" fill="#f2b630"/>
+  <!-- play: gamepad -->
+  <path d="M 300,330 L 424,330 C 448,330 462,350 466,376 L 472,414 C 474,432 456,442 442,430 L 416,408 L 308,408 L 282,430 C 268,442 250,432 252,414 L 258,376 C 262,350 276,330 300,330 Z" fill="#ffffff"/>
+  <rect x="293" y="356" width="12" height="38" rx="3" fill="#3fbf6f"/>
+  <rect x="280" y="369" width="38" height="12" rx="3" fill="#3fbf6f"/>
+  <circle cx="420" cy="362" r="9" fill="#3fbf6f"/>
+  <circle cx="440" cy="382" r="9" fill="#3fbf6f"/>
+  <!-- watch: play button -->
+  <polygon points="630,322 630,416 712,369" fill="#ffffff"/>
+  <!-- work: desktop window -->
+  <rect x="300" y="510" width="124" height="96" rx="10" fill="none" stroke="#ffffff" stroke-width="12"/>
+  <rect x="300" y="510" width="124" height="24" rx="8" fill="#ffffff"/>
+  <!-- mirror: phone -->
+  <rect x="632" y="500" width="60" height="114" rx="12" fill="none" stroke="#ffffff" stroke-width="12"/>
+  <circle cx="662" cy="598" r="6" fill="#ffffff"/>
+</svg>
