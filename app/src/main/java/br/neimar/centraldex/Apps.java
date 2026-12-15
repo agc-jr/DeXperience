@@ -23,7 +23,7 @@ import java.util.Set;
 
 /** The installed apps, and the two lists the launcher shows. */
 final class Apps {
-    static final String GAMES = "games", TV = "tv";
+    static final String GAMES = "games", TV = "tv", CLOSE = "close";
 
     /** Streaming apps put on the "Assistir" list by default, when installed. */
     private static final Set<String> TV_DEFAULTS = new HashSet<>(Arrays.asList(
@@ -134,7 +134,7 @@ final class Apps {
 
     /** Detected automatically for a list (before the player's own changes). */
     static boolean detected(String list, Entry e) {
-        return GAMES.equals(list) ? isGame(e.info) : TV_DEFAULTS.contains(e.pkg);
+        return GAMES.equals(list) ? isGame(e.info) : TV.equals(list) && TV_DEFAULTS.contains(e.pkg);
     }
 
     static boolean onList(Context c, String list, Entry e, Set<String> added, Set<String> hidden) {
@@ -162,7 +162,12 @@ final class Apps {
                 .setComponent(e.component)
                 .addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
-            Dex.start(a, i, a.getWindowManager().getDefaultDisplay().getDisplayId());
+            int display = a.getWindowManager().getDefaultDisplay().getDisplayId();
+            // The game's options (turned 180°, mouse as touch) apply while it runs.
+            if (GameSession.needed(a, e.pkg, display)) GameSession.start(a, e.pkg, display);
+            if (onList(a, GAMES, e, Prefs.set(a, GAMES + "_added"), Prefs.set(a, GAMES + "_hidden")))
+                GameMode.closeApps(a, e.pkg);
+            Dex.start(a, i, display);
             Prefs.markLaunched(a, e.pkg);
         } catch (RuntimeException ex) {
             Toast.makeText(a, "Não consegui abrir " + e.label, Toast.LENGTH_SHORT).show();

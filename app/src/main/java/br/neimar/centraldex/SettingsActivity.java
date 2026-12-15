@@ -20,7 +20,7 @@ import android.widget.Toast;
 
 /** Turning the automatic opening on/off, and the permissions it needs. */
 public class SettingsActivity extends BaseActivity {
-    private TextView mAuto, mOverlay, mBattery, mNotif, mLog, mKey, mFit, mFitPerm;
+    private TextView mAuto, mOverlay, mBattery, mNotif, mLog, mKey, mFit, mFitPerm, mHelper, mSpeed, mGameMode, mHotkey;
 
     @Override
     protected void onKeySeen() {
@@ -105,7 +105,70 @@ public class SettingsActivity extends BaseActivity {
                     });
                 }).start());
 
-        list.addView(Ui.text(this, "Teste do controle", 16, Color.WHITE, true));
+        // ---- the helper ----
+        TextView helperTitle = Ui.text(this, "Ajudante (mouse como toque e botões do controle)", 20, Ui.ACCENT, true);
+        helperTitle.setPadding(Ui.dp(this, 6), Ui.dp(this, 18), 0, Ui.dp(this, 4));
+        list.addView(helperTitle);
+        TextView helperText = Ui.text(this,
+                "Alguns jogos (como o Northgard) ignoram o mouse. O ajudante é um pequeno programa que "
+                + "transforma o mouse em dedo: clique = toque, segurar e arrastar = arrastar, "
+                + "botão direito = toque longo, rodinha = zoom (pinça). Ele também troca A⇄B e X⇄Y "
+                + "no controle, nos jogos marcados com \"Layout Xbox\".\n\n"
+                + "O Android só deixa ele rodar se for ligado pelo adb. Por isso:\n"
+                + "  1. No celular: Opções do desenvolvedor → ligue a Depuração USB (ou a Depuração sem fio).\n"
+                + "  2. Ligue o celular no PC e rode o script \"ligar-ajudante\" (vem junto com o DeXperience), "
+                + "ou este comando:\n\n" + HelperLink.START_CMD + "\n\n"
+                + "  3. Pronto: pode tirar o cabo. Nas opções do jogo (botão X/Y), ligue \"Mouse como toque\".\n\n"
+                + "Se o celular reiniciar ou a depuração for desligada, o ajudante para: é só ligar de novo.",
+                14, Ui.TEXT_DIM, false);
+        helperText.setTextIsSelectable(true);
+        helperText.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
+        list.addView(helperText);
+        mHelper = row(list, "Situação do ajudante", "Toque para verificar se ele está rodando.", "Verificar",
+                v -> checkHelper());
+        row(list, "Copiar o comando", "Para colar num terminal do PC.", "Copiar", v -> {
+            android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
+            cb.setPrimaryClip(android.content.ClipData.newPlainText("ajudante", HelperLink.START_CMD));
+            Toast.makeText(this, "Comando copiado", Toast.LENGTH_SHORT).show();
+        });
+        mSpeed = row(list, "Velocidade do mouse", "Quanto a setinha anda no modo mouse como toque.", "",
+                v -> {
+                    float[] steps = { 0.6f, 0.8f, 1.0f, 1.3f, 1.6f, 2.0f };
+                    float cur = Prefs.get(this).getFloat("mouse_speed", 1.0f);
+                    float next = steps[0];
+                    for (int i = 0; i < steps.length; i++)
+                        if (Math.abs(steps[i] - cur) < 0.01f) { next = steps[(i + 1) % steps.length]; break; }
+                    Prefs.get(this).edit().putFloat("mouse_speed", next).apply();
+                    refresh();
+                });
+
+        mHotkey = row(list, "L3 + R3 no controle",
+                "Apertar os dois analógicos juntos num app aberto pelo DeXperience. Precisa do ajudante.", "",
+                v -> {
+                    int next = (GameSession.hotkey(this) + 1) % 3;
+                    Prefs.get(this).edit().putInt(GameSession.HOTKEY, next).apply();
+                    refresh();
+                });
+
+        // ---- game mode ----
+        TextView gmTitle = Ui.text(this, "Modo jogo", 20, Ui.ACCENT, true);
+        gmTitle.setPadding(Ui.dp(this, 6), Ui.dp(this, 18), 0, Ui.dp(this, 4));
+        list.addView(gmTitle);
+        TextView gmText = Ui.text(this,
+                "Ao abrir um jogo pelo DeXperience, fecha os apps que você escolher, como apps de sincronizar, "
+                + "de fone ou de PC que ficam rodando sem precisar. O Android já libera memória sozinho, então "
+                + "não adianta fechar tudo: escolha só os que você não usa enquanto joga. Com o ajudante ligado, "
+                + "eles são fechados de verdade (como \"Forçar parada\").",
+                14, Ui.TEXT_DIM, false);
+        gmText.setPadding(Ui.dp(this, 6), 0, Ui.dp(this, 6), Ui.dp(this, 6));
+        list.addView(gmText);
+        mGameMode = row(list, "Apps para fechar", "", "Escolher",
+                v -> startActivity(new Intent(this, PickerActivity.class)
+                        .putExtra(AppGridActivity.EXTRA_LIST, Apps.CLOSE)));
+
+        TextView testTitle = Ui.text(this, "Teste do controle", 16, Color.WHITE, true);
+        testTitle.setPadding(0, Ui.dp(this, 18), 0, 0);
+        list.addView(testTitle);
         mKey = Ui.text(this, "Aperte qualquer botão do controle: ele aparece aqui.", 15, Ui.ACCENT, false);
         mKey.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
         list.addView(mKey);
@@ -148,6 +211,7 @@ public class SettingsActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         refresh();
+        checkHelper();
     }
 
     private void refresh() {
@@ -157,8 +221,20 @@ public class SettingsActivity extends BaseActivity {
         status(mOverlay, Settings.canDrawOverlays(this));
         status(mBattery, ((PowerManager) getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(getPackageName()));
         status(mNotif, getSystemService(android.app.NotificationManager.class).areNotificationsEnabled());
+        mHotkey.setText(new String[] { "Desligado", "Volta ao DeXperience", "Fecha o app e volta" }[GameSession.hotkey(this)]);
+        mSpeed.setText(String.format(java.util.Locale.US, "%.1fx", Prefs.get(this).getFloat("mouse_speed", 1.0f)));
+        int n = GameMode.chosen(this).size();
+        mGameMode.setText(n == 0 ? "Escolher" : "Escolher (" + n + ")");
         String log = Prefs.log(this);
         mLog.setText(log.isEmpty() ? "(nada ainda)" : log);
+    }
+
+    private void checkHelper() {
+        mHelper.setText("…");
+        HelperLink.check(running -> {
+            mHelper.setText(running ? "✓  Rodando" : "Desligado");
+            mHelper.setTextColor(running ? Ui.ACCENT : Color.WHITE);
+        });
     }
 
     private void status(TextView btn, boolean ok) {

@@ -88,6 +88,25 @@ final class Dex {
         return -1;
     }
 
+    /**
+     * True while the TV is reached without a cable (wireless DeX / Smart View): there is a
+     * screen of type WIFI. Display.getType() is hidden, so it is asked by reflection, with
+     * the screen's name as a fallback.
+     */
+    static boolean isWireless(Context c) {
+        DisplayManager dm = (DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE);
+        for (int id = 1; id < 64; id++) {
+            Display d = dm.getDisplay(id);
+            if (d == null) continue;
+            try {
+                if ((int) Display.class.getMethod("getType").invoke(d) == 3) return true;   // TYPE_WIFI
+            } catch (Throwable ignored) { }
+            String n = d.getName();
+            if (n != null && n.startsWith("[TV]")) return true;
+        }
+        return false;
+    }
+
     static String describe(Display d) {
         Display.Mode m = d.getMode();
         return "#" + d.getDisplayId() + " \"" + d.getName() + "\" " + m.getPhysicalWidth() + "x"

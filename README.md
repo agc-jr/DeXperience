@@ -25,6 +25,36 @@ Ao conectar a TV, ou ao ligar o DeX, abre uma tela com quatro opções:
 
 Os apps abertos por ele no DeX já abrem **maximizados**, como numa TV, e não em janelinha. Os últimos que você abriu ficam no começo da lista.
 
+A tela de escolha também mostra hora, clima, bateria, memória, espaço livre e, com o ajudante ligado, temperatura e uso de CPU e GPU. Em telas pequenas (Smart View, por exemplo) ela se ajusta e rola.
+
+## Opções por app
+
+Em cada jogo ou app da lista, o botão de opções liga recursos que valem só enquanto ele está aberto. Os marcados com ★ precisam do [ajudante](#o-ajudante).
+
+**Jogos**
+
+- **Girar a tela 180°** do celular, para quem usa o celular de cabeça para baixo no suporte.
+- **Mouse como toque** ★: o mouse vira um dedo, para jogos que só aceitam toque.
+- **Layout Xbox** ★: troca A⇄B e X⇄Y, para controles no padrão Nintendo.
+- **Controle é o jogador 1** ★: para jogos (como os feitos com SDL) que pegam o teclado ou o controle de TV como jogador 1. Ao abrir o jogo, teclado e controle de TV são reconectados e vão para o fim da fila.
+- **Controle na tela do celular** ★: no DeX sem fio, a tela do celular vira um controle, com layouts clássico, analógico, mouse e teclado. Com cabo, o celular fica normal.
+
+**Assistir**
+
+- **Tela cheia no DeX** ★: mantém o app esticado e deitado na TV, mesmo quando ele tenta voltar para janela (Netflix).
+- **Controle como mouse** ★: analógico esquerdo move o mouse, Y clica, X é o botão direito, analógico direito rola.
+- **Sempre deitado** ao espelhar.
+
+**Em qualquer app aberto pelo DeXperience**
+
+- **L3 + R3** ★ (os dois analógicos apertados juntos): volta ao DeXperience, ou fecha o app e volta. Escolha em Configurações.
+
+## O ajudante
+
+Algumas coisas o Android só deixa fazer com permissões que um app comum não tem. O **ajudante** é um pequeno processo, dentro do próprio APK, que roda com as permissões do `adb`. Ele não precisa de root, só aceita conexão do DeXperience e para quando o celular reinicia.
+
+Para ligá-lo, conecte o celular ao PC com a depuração USB ligada e rode `ajudante/ligar-ajudante.bat` (Windows) ou `ajudante/ligar-ajudante.sh`. O comando também está em **Configurações → Ajudante**, pronto para copiar. Depois de reiniciar o celular, rode de novo.
+
 ## Controle, teclado e mouse
 
 Foi feito para usar do sofá:
@@ -62,7 +92,8 @@ A mesma permissão também liga um recurso experimental em Configurações: **de
 ## Limitações conhecidas
 
 - **Nenhum app consegue ligar ou desligar o DeX sozinho.** "Trabalhar" e "Espelhar" mostram o caminho: o botão DeX no painel rápido, ou "Sair do DeX" no menu de apps do DeX.
-- **O Netflix abre em janela** mesmo assim, porque ele se reabre sozinho por uma tela intermediária. Maximize uma vez na mão.
+- **O Netflix abre em janela** sem o ajudante, porque ele se reabre sozinho por uma tela intermediária. Com o ajudante, use a opção **Tela cheia no DeX**.
+- Teclados Bluetooth LE reconectados pelo **Controle é o jogador 1** podem precisar de uma tecla apertada para voltar.
 - Apps sem suporte a controle continuam sem suporte; o DeXperience só ajuda a chegar até eles.
 - No One UI 5 o DeX desenha numa tela virtual própria ("Desktop", normalmente #2) por cima da tela HDMI. O app procura essa tela; em outras versões do One UI isso pode mudar.
 
@@ -86,6 +117,10 @@ O APK sai em `app/build/outputs/apk/release/`. O projeto não usa nenhuma biblio
 | `AppGridActivity` / `PickerActivity` | As grades de Jogos e Assistir, e a de adicionar apps. |
 | `BaseActivity` / `Ui` | Navegação por controle, tamanho para TV e o visual. |
 | `ScreenFit` | Experimental: tela do celular no formato da TV ao espelhar. |
+| `GameSession` / `Rotation` | As opções por app, ligadas ao abrir e desfeitas ao sair. |
+| `HelperLink` | A conversa do app com o ajudante. |
+| `VirtualPad` | O controle na tela do celular (DeX sem fio). |
+| `helper/` | O ajudante: mouse como toque, controles virtuais (uhid), tela cheia, reconexão de aparelhos, L3 + R3. |
 
 ---
 

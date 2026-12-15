@@ -33,7 +33,8 @@ public class PickerActivity extends BaseActivity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView done = Ui.pill(this, "✔  Pronto", v -> finish());
         head.addView(done);
-        TextView title = Ui.text(this, Apps.GAMES.equals(mList) ? "Escolha os jogos" : "Escolha os apps para assistir",
+        TextView title = Ui.text(this, Apps.GAMES.equals(mList) ? "Escolha os jogos"
+                : Apps.CLOSE.equals(mList) ? "Modo jogo: apps para fechar ao abrir um jogo" : "Escolha os apps para assistir",
                 24, Color.WHITE, true);
         title.setPadding(Ui.dp(this, 18), 0, 0, 0);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));

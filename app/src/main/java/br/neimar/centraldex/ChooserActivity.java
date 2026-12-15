@@ -31,73 +31,173 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
     /** The chooser open now, if any, so the vigia can move it to the DeX screen. */
     static WeakReference<ChooserActivity> sShown = new WeakReference<>(null);
 
-    private TextView mStatus;
+    private TextView mStatus, mWxBig, mWxSmall;
+    private LinearLayout mInfo;
+    private TextView mBat, mRam, mDisk, mCpu, mGpu;
+    private final android.os.Handler mTick = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable mRefresh = new Runnable() {
+        @Override public void run() {
+            refreshInfo();
+            mTick.postDelayed(this, 3000);
+        }
+    };
     private View mFirst;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         sShown = new WeakReference<>(this);
-        int pad = Ui.dp(this, 28);
+        build();
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, Ui.dp(this, 20), pad, Ui.dp(this, 16));
-
-        // Title and clock
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, "O que vamos fazer?", 30, Color.WHITE, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        TextClock clock = new TextClock(this);
-        clock.setFormat24Hour("HH:mm");
-        clock.setFormat12Hour("HH:mm");
-        clock.setTextSize(28);
-        clock.setTextColor(Ui.TEXT_DIM);
-        head.addView(clock);
-        root.addView(head);
-
-        mStatus = Ui.text(this, "", 15, Ui.ACCENT, false);
-        mStatus.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, 18));
-        root.addView(mStatus);
-
-        // The four choices
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        mFirst = addCard(row, "🎮", "Jogar", "Seus jogos, prontos\npara o controle",
-                v -> openGrid(Apps.GAMES));
-        addCard(row, "📺", "Assistir", "Netflix, YouTube\ne outros", v -> openGrid(Apps.TV));
-        addCard(row, "💻", "Trabalhar", "Área de trabalho\ndo Samsung DeX", v -> chooseDesktop());
-        addCard(row, "📱", "Espelhar", "A tela do celular\nna TV", v -> chooseMirror());
-        root.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
-        // Footer
-        LinearLayout foot = new LinearLayout(this);
-        foot.setGravity(Gravity.CENTER_VERTICAL);
-        foot.setPadding(0, Ui.dp(this, 18), 0, 0);
-        foot.addView(Ui.text(this, "Controle: A escolhe • B volta    Teclado: setas e Enter    Mouse: clique",
-                14, Ui.TEXT_DIM, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        foot.addView(Ui.pill(this, "⚙  Configurações",
-                v -> startActivity(new Intent(this, SettingsActivity.class))));
-        root.addView(foot);
-
-        setContentView(root);
-        mFirst.requestFocus();
-
+        java.util.List<String> ask = new java.util.ArrayList<>();
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !Prefs.get(this).getBoolean("asked_notif", false)) {
             Prefs.get(this).edit().putBoolean("asked_notif", true).apply();
-            requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 1);
+            ask.add(Manifest.permission.POST_NOTIFICATIONS);
         }
+        if (!Weather.allowed(this) && !Prefs.get(this).getBoolean("asked_location", false)) {
+            Prefs.get(this).edit().putBoolean("asked_location", true).apply();
+            ask.add(Manifest.permission.ACCESS_COARSE_LOCATION);   // for the weather
+        }
+        if (!ask.isEmpty()) requestPermissions(ask.toArray(new String[0]), 1);
         WatchService.startIfEnabled(this);
         Apps.preload(this);   // the Jogar / Assistir lists open at once
     }
 
-    private View addCard(LinearLayout row, String emoji, String title, String sub, View.OnClickListener l) {
+    /** True on a small screen (the phone itself, Smart View): cards get a fixed size and the page scrolls. */
+    private boolean compact() {
+        android.content.res.Configuration c = getResources().getConfiguration();
+        return c.screenHeightDp < 600 || c.screenWidthDp < 800;
+    }
+
+    private void build() {
+        boolean compact = compact();
+        int pad = Ui.dp(this, compact ? 16 : 28);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, Ui.dp(this, compact ? 12 : 20), pad, Ui.dp(this, 16));
+
+        // Title and clock
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Ui.text(this, "O que vamos fazer?", compact ? 22 : 30, Color.WHITE, true),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // Weather (where the phone is), then the clock
+        LinearLayout wx = new LinearLayout(this);
+        wx.setOrientation(LinearLayout.VERTICAL);
+        wx.setGravity(Gravity.END);
+        wx.setPadding(0, 0, Ui.dp(this, compact ? 12 : 22), 0);
+        mWxBig = Ui.text(this, "", compact ? 18 : 24, Color.WHITE, true);
+        mWxBig.setGravity(Gravity.END);
+        mWxSmall = Ui.text(this, "", compact ? 11 : 13, Ui.TEXT_DIM, false);
+        mWxSmall.setGravity(Gravity.END);
+        wx.addView(mWxBig);
+        wx.addView(mWxSmall);
+        head.addView(wx);
+        TextClock clock = new TextClock(this);
+        clock.setFormat24Hour("HH:mm");
+        clock.setFormat12Hour("HH:mm");
+        clock.setTextSize(compact ? 22 : 28);
+        clock.setTextColor(Ui.TEXT_DIM);
+        head.addView(clock);
+        root.addView(head);
+
+        mStatus = Ui.text(this, "", compact ? 13 : 15, Ui.ACCENT, false);
+        mStatus.setPadding(0, Ui.dp(this, 2), 0, Ui.dp(this, compact ? 10 : 18));
+        root.addView(mStatus);
+
+        // The phone at a glance: battery, memory, storage, and CPU / GPU (through the helper).
+        // All chips the same width, one line each.
+        mInfo = new LinearLayout(this);
+        mInfo.setOrientation(LinearLayout.VERTICAL);
+        mInfo.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 8));
+        LinearLayout r1 = chipRow(), r2 = getResources().getConfiguration().screenWidthDp < 700 ? chipRow() : r1;
+        mBat = chip(r1); mRam = chip(r1); mDisk = chip(r1); mCpu = chip(r2); mGpu = chip(r2);
+        mCpu.setVisibility(View.INVISIBLE);
+        mGpu.setVisibility(View.INVISIBLE);
+        root.addView(mInfo);
+
+        // The four choices: one row on a TV, 2 x 2 on a small screen
+        LinearLayout cards = new LinearLayout(this);
+        cards.setOrientation(LinearLayout.VERTICAL);
+        boolean grid = getResources().getConfiguration().screenWidthDp < 700;
+        LinearLayout row = new LinearLayout(this);
+        mFirst = addCard(row, compact, "🎮", "Jogar", "Seus jogos, prontos\npara o controle",
+                v -> openGrid(Apps.GAMES));
+        addCard(row, compact, "📺", "Assistir", "Netflix, YouTube\ne outros", v -> openGrid(Apps.TV));
+        LinearLayout row2 = row;
+        if (grid) {
+            cards.addView(row);
+            row2 = new LinearLayout(this);
+        }
+        addCard(row2, compact, "💻", "Trabalhar", "Área de trabalho\ndo Samsung DeX", v -> chooseDesktop());
+        addCard(row2, compact, "📱", "Espelhar", "A tela do celular\nna TV", v -> chooseMirror());
+        cards.addView(row2, compact
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(cards, compact
+                ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+        // Footer
+        LinearLayout foot = new LinearLayout(this);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setPadding(0, Ui.dp(this, compact ? 10 : 18), 0, 0);
+        View hint = Ui.text(this, compact ? "" : "Controle: A escolhe • B volta    Teclado: setas e Enter    Mouse: clique",
+                14, Ui.TEXT_DIM, false);
+        foot.addView(hint, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView padPill = Ui.pill(this, "📱  Controle na tela", v -> VirtualPad.toggle(this));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.setMargins(0, 0, Ui.dp(this, 12), 0);
+        foot.addView(padPill, plp);
+        foot.addView(Ui.pill(this, "⚙  Configurações",
+                v -> startActivity(new Intent(this, SettingsActivity.class))));
+        root.addView(foot);
+
+        // On a small screen everything scrolls with the finger
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(root, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(scroll);
+        mBuiltCompact = compact;
+        mBuiltWidth = getResources().getConfiguration().screenWidthDp;
+        mFirst.requestFocus();
+    }
+
+    private boolean mBuiltCompact;
+    private int mBuiltWidth;
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        // Smart View or a new screen changes the size: lay the page out again
+        if (compact() != mBuiltCompact || (c.screenWidthDp < 700) != (mBuiltWidth < 700)) {
+            build();
+            refreshStatus();
+            refreshInfo();
+            Weather.get(this, (big, small) -> { mWxBig.setText(big); mWxSmall.setText(small); });
+        }
+    }
+
+    private LinearLayout chipRow() {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, 0, 0, Ui.dp(this, 6));
+        mInfo.addView(r, lp);
+        return r;
+    }
+
+    private View addCard(LinearLayout row, boolean compact, String emoji, String title, String sub, View.OnClickListener l) {
         View c = Ui.card(this, emoji, title, sub, l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
-        int m = Ui.dp(this, 10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                compact ? Ui.dp(this, 190) : ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        int m = Ui.dp(this, compact ? 6 : 10);
         lp.setMargins(m, m, m, m);
         row.addView(c, lp);
         return c;
@@ -111,10 +211,13 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         super.onResume();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(this, null);
         refreshStatus();
+        Weather.get(this, (big, small) -> { mWxBig.setText(big); mWxSmall.setText(small); });
+        mTick.post(mRefresh);
     }
 
     @Override
     protected void onPause() {
+        mTick.removeCallbacks(mRefresh);
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(this);
         super.onPause();
     }
@@ -141,6 +244,71 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         else
             s = "Nenhuma TV ou monitor conectado";
         mStatus.setText(s);
+    }
+
+    private TextView chip(LinearLayout row) {
+        TextView t = Ui.text(this, "", 14, Ui.TEXT_DIM, false);
+        t.setMaxLines(1);
+        t.setGravity(Gravity.CENTER);
+        t.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0x1FFFFFFF);
+        bg.setCornerRadius(Ui.dp(this, 14));
+        t.setBackground(bg);
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 5), Ui.dp(this, 12), Ui.dp(this, 5));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, Ui.dp(this, 30), 1);
+        lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+        row.addView(t, lp);
+        return t;
+    }
+
+    private static final int WARN = 0xFFFFB74D, HOT = 0xFFFF6E6E;
+
+    private static void put(TextView t, String s, int color) {
+        t.setText(s);
+        t.setTextColor(color);
+    }
+
+    private void refreshInfo() {
+        // Battery
+        Intent b = registerReceiver(null, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b != null) {
+            int lvl = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100
+                    / Math.max(1, b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100));
+            float temp = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f;
+            int plug = b.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0);
+            put(mBat, (plug != 0 ? "⚡ " : "🔋 ") + lvl + "% · " + Math.round(temp) + "°C",
+                    temp >= 42 ? HOT : temp >= 38 || (lvl <= 20 && plug == 0) ? WARN : Ui.TEXT_DIM);
+        }
+        // Memory
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        am.getMemoryInfo(mi);
+        float total = mi.totalMem / 1073741824f, used = (mi.totalMem - mi.availMem) / 1073741824f;
+        put(mRam, String.format(java.util.Locale.getDefault(), "🧠 RAM %.1f/%.0f GB", used, total),
+                mi.lowMemory ? HOT : used / total > 0.85f ? WARN : Ui.TEXT_DIM);
+        // Storage
+        android.os.StatFs fs = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
+        float free = fs.getAvailableBytes() / 1e9f, all = fs.getTotalBytes() / 1e9f;
+        put(mDisk, String.format(java.util.Locale.getDefault(), "💾 %.0f GB livres", free, all),
+                free < 5 ? HOT : free < 15 ? WARN : Ui.TEXT_DIM);
+        // CPU / GPU: only the helper can read them
+        HelperLink.stats(this, (cpuT, gpuT, cpuL, gpuL, skin) -> {
+            if (cpuT < 0 && cpuL < 0) return;
+            mCpu.setVisibility(View.VISIBLE);
+            mGpu.setVisibility(View.VISIBLE);
+            put(mCpu, "⚙️ CPU " + (cpuL >= 0 ? cpuL + "% · " : "") + cpuT + "°C",
+                    cpuT >= 80 || skin >= 42 ? HOT : cpuT >= 65 ? WARN : Ui.TEXT_DIM);
+            put(mGpu, "🎮 GPU " + (gpuL >= 0 ? gpuL + "% · " : "") + gpuT + "°C",
+                    gpuT >= 80 ? HOT : gpuT >= 65 ? WARN : Ui.TEXT_DIM);
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (Weather.allowed(this))
+            Weather.get(this, (big, small) -> { mWxBig.setText(big); mWxSmall.setText(small); });
     }
 
     @Override public void onDisplayAdded(int id) { refreshStatus(); }
