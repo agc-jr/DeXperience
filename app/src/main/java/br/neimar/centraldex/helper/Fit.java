@@ -63,14 +63,62 @@ final class Fit {
                     if (full) continue;
                     String task = m.group(1);
                     out("am", "task", "resizeable", task, "2");
-                    out("am", "task", "resize", task, String.valueOf(l), String.valueOf(t), String.valueOf(r), String.valueOf(b));
-                    System.out.println("tela cheia: janela " + task + " de " + pkg + " esticada");
+                    // Maximized, like DeX's own button: no title bar, the whole screen. If DeX
+                    // won't, the window is at least stretched over the free area.
+                    if (maximize(Integer.parseInt(task))) {
+                        System.out.println("tela cheia: janela " + task + " de " + pkg + " maximizada");
+                    } else {
+                        out("am", "task", "resize", task, String.valueOf(l), String.valueOf(t), String.valueOf(r), String.valueOf(b));
+                        System.out.println("tela cheia: janela " + task + " de " + pkg + " esticada");
+                    }
                 }
                 Thread.sleep(1000);
             }
         } catch (InterruptedException stopped) {
             // FIT OFF, or another app opened with the option
         }
+    }
+
+    private static final int WINDOWING_MODE_FULLSCREEN = 1;
+
+    /**
+     * Takes the task out of its freeform window, as DeX's maximize button does: a window
+     * container transaction that sets the task's windowing mode to fullscreen.
+     */
+    private static boolean maximize(int task) {
+        try {
+            Object atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+            Object token = null;
+            for (java.lang.reflect.Method m : atm.getClass().getMethods()) {
+                if (!m.getName().equals("getTasks")) continue;
+                Class<?>[] pt = m.getParameterTypes();
+                Object[] a = new Object[pt.length];
+                for (int i = 0; i < pt.length; i++)
+                    a[i] = pt[i] == int.class ? (i == 0 ? 100 : -1) : pt[i] == boolean.class ? Boolean.FALSE : null;
+                for (Object info : (java.util.List<?>) m.invoke(atm, a)) {
+                    Class<?> k = Class.forName("android.app.TaskInfo");
+                    if (k.getField("taskId").getInt(info) == task) { token = k.getField("token").get(info); break; }
+                }
+                break;
+            }
+            if (token == null) return false;
+            Class<?> wctClass = Class.forName("android.window.WindowContainerTransaction");
+            Object wct = wctClass.getConstructor().newInstance();
+            for (java.lang.reflect.Method m : wctClass.getMethods()) {
+                if (m.getName().equals("setWindowingMode") && m.getParameterCount() == 2)
+                    m.invoke(wct, token, WINDOWING_MODE_FULLSCREEN);
+            }
+            Object woc = atm.getClass().getMethod("getWindowOrganizerController").invoke(atm);
+            for (java.lang.reflect.Method m : woc.getClass().getMethods()) {
+                if (m.getName().equals("applyTransaction") && m.getParameterCount() == 1) {
+                    m.invoke(woc, wct);
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("tela cheia: não maximizei " + task + " (" + (e.getCause() != null ? e.getCause() : e) + ")");
+        }
+        return false;
     }
 
     /** Runs a command and gives back what it printed. */

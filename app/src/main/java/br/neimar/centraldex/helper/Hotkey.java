@@ -75,6 +75,8 @@ final class Hotkey {
         final int display = sDisplay;
         new Thread(() -> {
             System.out.println("L3+R3: " + (close ? "fechando " + pkg + " e " : "") + "voltando ao DeXperience");
+            // Swapped buttons or the controller-mouse must not reach DeXperience: A would be B there.
+            Main.letGo();
             if (close && pkg != null) Fit.out("am", "force-stop", pkg);
             if (!toFront(back.substring(0, back.indexOf('/'))))
                 Fit.out("am", "start", "--display", String.valueOf(display), "-n", back, "-f", "0x10000000");

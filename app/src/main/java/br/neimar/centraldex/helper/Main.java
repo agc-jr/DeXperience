@@ -30,7 +30,7 @@ import java.util.List;
  * two things an app may not: read input devices directly, holding them for itself, and
  * inject touches. With that it turns a mouse into a finger for games that ignore the mouse.
  *
- *   adb shell "CLASSPATH=$(pm path br.neimar.centraldex | cut -d: -f2) nohup app_process / br.neimar.centraldex.helper.Main <app uid> >/dev/null 2>&1 &"
+ *   adb shell "CLASSPATH=$(pm path br.neimar.centraldex | cut -d: -f2) setsid nohup app_process / br.neimar.centraldex.helper.Main <app uid> >/dev/null 2>&1 &"
  *
  * It listens on 127.0.0.1:47474 and only talks to the DeXperience app (checked by uid).
  * Lines in:  PING | MOUSE ON <display> <w> <h> <speed> | MOUSE OFF
@@ -39,7 +39,7 @@ import java.util.List;
  * When the app goes away the mouse is let go, so it can never stay stuck.
  */
 public final class Main {
-    static final int VERSION = 7;
+    static final int VERSION = 8;
     static final int PORT = 47474;
 
     private static PrintWriter sOut;
@@ -202,7 +202,9 @@ public final class Main {
     }
 
     private static void stopMouse() {
-        if (sMouse != null) { sMouse.stop(); sMouse = null; }
+        Mouse m = sMouse;
+        sMouse = null;
+        if (m != null) m.stop();
     }
 
     private static void stopHid() {
@@ -211,7 +213,15 @@ public final class Main {
     }
 
     private static void stopPad() {
-        if (sPad != null) { sPad.stop(); sPad = null; }
+        Pad p = sPad;
+        sPad = null;
+        if (p != null) p.stop();
+    }
+
+    /** L3+R3: the controller and mouse go back to normal at once, before DeXperience is in front. */
+    static void letGo() {
+        stopPad();
+        stopMouse();
     }
 
     static void send(String msg) {

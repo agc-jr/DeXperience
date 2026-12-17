@@ -1,7 +1,7 @@
 @echo off
 rem Liga o ajudante do DeXperience (mouse como toque) no celular conectado pelo adb.
 rem Precisa: Depuracao USB ligada no celular e o adb (Android platform-tools) no PC.
-rem Depois de reiniciar o celular ou desligar a depuracao, rode de novo.
+rem Um vigia religa o ajudante se ele cair. Depois de reiniciar o celular, rode de novo.
 
 setlocal
 set ADB=adb
@@ -9,7 +9,8 @@ where adb >nul 2>nul || set ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.ex
 
 echo Procurando o celular...
 "%ADB%" wait-for-device
-"%ADB%" shell "for p in $(pidof app_process); do grep -q centraldex /proc/$p/cmdline && kill $p; done; sleep 1; CLASSPATH=$(pm path br.neimar.centraldex | cut -d: -f2) nohup app_process / br.neimar.centraldex.helper.Main $(pm list packages -U br.neimar.centraldex | sed 's/.*uid://') >/data/local/tmp/dexperience-ajudante.log 2>&1 &"
+"%ADB%" push "%~dp0dexperience-vigia.sh" /data/local/tmp/dexperience-vigia.sh >nul
+"%ADB%" shell "kill $(cat /data/local/tmp/dexperience-vigia.pid 2>/dev/null) 2>/dev/null; for p in $(pidof app_process); do grep -q centraldex /proc/$p/cmdline && kill $p; done; sleep 1; setsid nohup sh /data/local/tmp/dexperience-vigia.sh </dev/null >/dev/null 2>&1 &"
 if errorlevel 1 (
   echo Nao consegui. O celular esta conectado e com a depuracao permitida?
 ) else (

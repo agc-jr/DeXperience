@@ -211,6 +211,7 @@ public class AppGridActivity extends BaseActivity {
         dim.setClickable(true);   // swallow clicks on the dim background
         dim.setOnClickListener(v -> closeOptions());
 
+        mHelperNotes.clear();
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClickable(true);
@@ -360,6 +361,8 @@ public class AppGridActivity extends BaseActivity {
             });
         });
 
+        fitOption(panel, e, "Para jogos que abrem numa janela do tamanho do celular, como o Final Fantasy IV: o ajudante estica a janela na TV");
+
         } else {
             watchOptions(panel, e);
         }
@@ -387,12 +390,13 @@ public class AppGridActivity extends BaseActivity {
         ((ViewGroup) mFrame.getChildAt(0)).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         mFrame.addView(dim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         open.requestFocus();
+        showHelperState();
     }
 
     /** Assistir: what helps streaming apps on the TV. */
-    private void watchOptions(LinearLayout panel, final Apps.Entry e) {
-        View fit = optionRow(panel, "⛶", "Tela cheia no DeX",
-                "Para apps que abrem numa janela pequena, como o Netflix: o ajudante estica a janela na TV", "", null);
+    /** Tela cheia no DeX: for apps that only open in a phone-sized window. */
+    private void fitOption(LinearLayout panel, final Apps.Entry e, String sub) {
+        View fit = optionRow(panel, "⛶", "Tela cheia no DeX", sub, "", null);
         final TextView fitState = (TextView) fit.getTag();
         showTurned(fitState, Rotation.wantsFit(this, e.pkg));
         fit.setOnClickListener(v -> {
@@ -405,9 +409,13 @@ public class AppGridActivity extends BaseActivity {
                             Toast.LENGTH_LONG).show();
             });
         });
+    }
+
+    private void watchOptions(LinearLayout panel, final Apps.Entry e) {
+        fitOption(panel, e, "Para apps que abrem numa janela pequena, como o Netflix: o ajudante estica a janela na TV");
 
         View pm = optionRow(panel, "🎮", "Controle como mouse",
-                "Analógico esquerdo move o mouse, Y clica, X é o botão direito, analógico direito rola. Direcional, A e B continuam normais", "", null);
+                "Analógico esquerdo move o mouse, R2 clica, L2 é o botão direito. Analógico direito: volume (cima/baixo) e faixa (direita/esquerda). Direcional, A, B, X e Y continuam normais", "", null);
         final TextView pmState = (TextView) pm.getTag();
         showTurned(pmState, Rotation.wantsPadMouse(this, e.pkg));
         pm.setOnClickListener(v -> {
@@ -442,6 +450,23 @@ public class AppGridActivity extends BaseActivity {
     }
 
     /** One line of the options panel: symbol, title, explanation, and an optional state on the right. */
+    /** Options that only work with the helper running (★ in the README). */
+    private static final java.util.Set<String> NEEDS_HELPER = new java.util.HashSet<>(java.util.Arrays.asList(
+            "Mouse como toque", "Layout Xbox (troca A⇄B e X⇄Y)", "Controle é o jogador 1",
+            "Controle na tela do celular", "Tela cheia no DeX", "Controle como mouse"));
+    /** The "precisa do ajudante" notes of the open options panel, coloured by whether it runs. */
+    private final java.util.List<TextView> mHelperNotes = new java.util.ArrayList<>();
+
+    private void showHelperState() {
+        if (mHelperNotes.isEmpty()) return;
+        HelperLink.check(on -> {
+            for (TextView t : mHelperNotes) {
+                t.setText(on ? "🛠 Precisa do ajudante · ligado" : "🛠 Precisa do ajudante · desligado agora");
+                t.setTextColor(on ? 0xFF81C784 : 0xFFFFB74D);
+            }
+        });
+    }
+
     private View optionRow(LinearLayout panel, String glyph, String title, String sub, String state, View.OnClickListener l) {
         LinearLayout r = new LinearLayout(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
@@ -455,6 +480,12 @@ public class AppGridActivity extends BaseActivity {
         texts.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 8), 0);
         texts.addView(Ui.text(this, title, 16, Color.WHITE, true));
         if (sub != null) texts.addView(Ui.text(this, sub, 12, Ui.TEXT_DIM, false));
+        if (NEEDS_HELPER.contains(title)) {
+            TextView note = Ui.text(this, "🛠 Precisa do ajudante", 12, Ui.TEXT_DIM, true);
+            note.setPadding(0, Ui.dp(this, 3), 0, 0);
+            texts.addView(note);
+            mHelperNotes.add(note);
+        }
         r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (state != null) {
             TextView s = Ui.text(this, state, 13, Color.WHITE, true);

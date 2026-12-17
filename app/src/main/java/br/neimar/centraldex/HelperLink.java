@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
  */
 final class HelperLink {
     static final String START_CMD =
-            "adb shell \"CLASSPATH=$(pm path br.neimar.centraldex | cut -d: -f2) nohup app_process / "
+            "adb shell \"CLASSPATH=$(pm path br.neimar.centraldex | cut -d: -f2) setsid nohup app_process / "
             + "br.neimar.centraldex.helper.Main $(pm list packages -U br.neimar.centraldex | sed 's/.*uid://') "
             + ">/dev/null 2>&1 &\"";
     private static final int PORT = 47474;
@@ -126,7 +126,7 @@ final class HelperLink {
 
     /**
      * "Controle como mouse": the helper holds the controller and plays it back as a controller
-     * plus a mouse (left stick, Y / X clicks, right stick scrolls). swap: Layout Xbox too.
+     * plus a mouse (left stick, R2 / L2 clicks) and media keys (right stick). swap: Layout Xbox too.
      */
     static void padMouseOn(Context ctx, boolean swap) {
         final Context c = ctx.getApplicationContext();
@@ -199,6 +199,9 @@ final class HelperLink {
 
     private static volatile boolean sPad;
 
+    /** True while a controller option (swapped buttons, controller as mouse) is on. */
+    static boolean padHeld() { return sPad; }
+
     /** Turns one thing off; when nothing is left on, hangs up (the helper then lets go of everything). */
     private static void sendOff(final String cmd) {
         new Thread(() -> {
@@ -246,6 +249,9 @@ final class HelperLink {
                     String[] p = l.split(" ");
                     final int x = Integer.parseInt(p[1]), y = Integer.parseInt(p[2]);
                     MouseCursor.moveTo(x, y);
+                } else if (l.equals("I L3+R3")) {
+                    // Back in DeXperience: the game's controller options end here, at once.
+                    sMain.post(() -> GameSession.stop(c));
                 } else if (l.startsWith("E ")) {
                     final String msg = l.substring(2);
                     Prefs.log(c, "ajudante: " + msg);

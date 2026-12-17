@@ -172,6 +172,26 @@ final class GameSession {
         sPkg = null;
     }
 
+    /** What is changed now on the controller or mouse ("Layout Xbox", ...), or null when nothing is. */
+    static String active(Context c) {
+        if (sPkg == null && !HelperLink.padHeld()) return null;
+        java.util.List<String> on = new java.util.ArrayList<>();
+        if (sPkg != null && Rotation.wantsPadMouse(c, sPkg)) on.add("controle como mouse");
+        if (sPkg != null && Rotation.wantsPad(c, sPkg)) on.add("botões A/B trocados");
+        if (sPkg == null || (on.isEmpty() && sPad)) on.add("controle alterado");
+        if (sMouse) on.add("mouse como toque");
+        if (sScreenPad) on.add("controle na tela");
+        if (on.isEmpty()) return null;
+        return android.text.TextUtils.join(" + ", on);
+    }
+
+    /** "Desfazer" on the home screen: the controller and mouse back to normal, whatever was on. */
+    static void reset(Context c) {
+        stop(c);
+        HelperLink.padOff(c);
+        HelperLink.mouseOff(c);
+    }
+
     // ---- Girar 180° ----
 
     private static void turn(Context c, int orientation) {

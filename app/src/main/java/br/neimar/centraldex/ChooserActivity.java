@@ -33,15 +33,17 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
 
     private TextView mStatus, mWxBig, mWxSmall;
     private LinearLayout mInfo;
-    private TextView mBat, mRam, mDisk, mCpu, mGpu;
+    private TextView mBat, mRam, mDisk, mHelper, mCpu, mGpu;
     private final android.os.Handler mTick = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable mRefresh = new Runnable() {
         @Override public void run() {
             refreshInfo();
+            refreshPadState();
             mTick.postDelayed(this, 3000);
         }
     };
     private View mFirst;
+    private TextView mPadState;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -82,8 +84,17 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         // Title and clock
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Ui.text(this, "O que vamos fazer?", compact ? 22 : 30, Color.WHITE, true),
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // The app's icon and name
+        LinearLayout brand = new LinearLayout(this);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+        int ls = Ui.dp(this, compact ? 34 : 46);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ls, ls);
+        llp.setMargins(0, 0, Ui.dp(this, compact ? 10 : 14), 0);
+        brand.addView(logo, llp);
+        brand.addView(Ui.text(this, "DeXperience", compact ? 22 : 30, Color.WHITE, true));
+        head.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         // Weather (where the phone is), then the clock
         LinearLayout wx = new LinearLayout(this);
         wx.setOrientation(LinearLayout.VERTICAL);
@@ -114,7 +125,7 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         mInfo.setOrientation(LinearLayout.VERTICAL);
         mInfo.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), Ui.dp(this, 8));
         LinearLayout r1 = chipRow(), r2 = getResources().getConfiguration().screenWidthDp < 700 ? chipRow() : r1;
-        mBat = chip(r1); mRam = chip(r1); mDisk = chip(r1); mCpu = chip(r2); mGpu = chip(r2);
+        mBat = chip(r1); mRam = chip(r1); mDisk = chip(r1); mHelper = chip(r2); mCpu = chip(r2); mGpu = chip(r2);
         mCpu.setVisibility(View.INVISIBLE);
         mGpu.setVisibility(View.INVISIBLE);
         root.addView(mInfo);
@@ -148,6 +159,18 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         View hint = Ui.text(this, compact ? "" : "Controle: A escolhe • B volta    Teclado: setas e Enter    Mouse: clique",
                 14, Ui.TEXT_DIM, false);
         foot.addView(hint, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        // Something still changed on the controller (left a game without L3+R3)? Say so, with a way back.
+        mPadState = Ui.pill(this, "", v -> {
+            GameSession.reset(this);
+            android.widget.Toast.makeText(this, "Controle e mouse de volta ao normal", android.widget.Toast.LENGTH_SHORT).show();
+            v.postDelayed(this::refreshPadState, 600);
+        });
+        mPadState.setTextColor(WARN);
+        mPadState.setVisibility(View.GONE);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.setMargins(0, 0, Ui.dp(this, 12), 0);
+        foot.addView(mPadState, slp);
         TextView padPill = Ui.pill(this, "📱  Controle na tela", v -> VirtualPad.toggle(this));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -211,6 +234,7 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         super.onResume();
         ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(this, null);
         refreshStatus();
+        refreshPadState();
         Weather.get(this, (big, small) -> { mWxBig.setText(big); mWxSmall.setText(small); });
         mTick.post(mRefresh);
     }
@@ -232,6 +256,18 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
     int displayId() {
         Display d = getWindowManager().getDefaultDisplay();
         return d != null ? d.getDisplayId() : Display.DEFAULT_DISPLAY;
+    }
+
+    private void refreshPadState() {
+        if (mPadState == null) return;
+        String on = GameSession.active(this);
+        if (on == null) {
+            if (mPadState.hasFocus()) mFirst.requestFocus();
+            mPadState.setVisibility(View.GONE);
+        } else {
+            mPadState.setText("⚠  " + on + "  •  Desfazer");
+            mPadState.setVisibility(View.VISIBLE);
+        }
     }
 
     private void refreshStatus() {
@@ -262,7 +298,7 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         return t;
     }
 
-    private static final int WARN = 0xFFFFB74D, HOT = 0xFFFF6E6E;
+    private static final int WARN = 0xFFFFB74D, HOT = 0xFFFF6E6E, GOOD = 0xFF81C784;
 
     private static void put(TextView t, String s, int color) {
         t.setText(s);
@@ -292,6 +328,15 @@ public class ChooserActivity extends BaseActivity implements DisplayManager.Disp
         float free = fs.getAvailableBytes() / 1e9f, all = fs.getTotalBytes() / 1e9f;
         put(mDisk, String.format(java.util.Locale.getDefault(), "💾 %.0f GB livres", free, all),
                 free < 5 ? HOT : free < 15 ? WARN : Ui.TEXT_DIM);
+        // The helper: is it running?
+        HelperLink.check(on -> {
+            if (isFinishing()) return;
+            put(mHelper, on ? "🛠 Ajudante ligado" : "🛠 Ajudante desligado", on ? GOOD : WARN);
+            if (!on) {
+                mCpu.setVisibility(View.INVISIBLE);
+                mGpu.setVisibility(View.INVISIBLE);
+            }
+        });
         // CPU / GPU: only the helper can read them
         HelperLink.stats(this, (cpuT, gpuT, cpuL, gpuL, skin) -> {
             if (cpuT < 0 && cpuL < 0) return;

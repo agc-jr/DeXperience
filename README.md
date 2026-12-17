@@ -25,11 +25,11 @@ Ao conectar a TV, ou ao ligar o DeX, abre uma tela com quatro opções:
 
 Os apps abertos por ele no DeX já abrem **maximizados**, como numa TV, e não em janelinha. Os últimos que você abriu ficam no começo da lista.
 
-A tela de escolha também mostra hora, clima, bateria, memória, espaço livre e, com o ajudante ligado, temperatura e uso de CPU e GPU. Em telas pequenas (Smart View, por exemplo) ela se ajusta e rola.
+A tela de escolha também mostra hora, clima, bateria, memória, espaço livre, se o ajudante está ligado e, com ele, temperatura e uso de CPU e GPU. Se algo do controle ficou alterado (botões trocados, controle como mouse), um aviso no rodapé mostra o quê e desfaz com um clique. Em telas pequenas (Smart View, por exemplo) ela se ajusta e rola.
 
 ## Opções por app
 
-Em cada jogo ou app da lista, o botão de opções liga recursos que valem só enquanto ele está aberto. Os marcados com ★ precisam do [ajudante](#o-ajudante).
+Em cada jogo ou app da lista, o botão de opções liga recursos que valem só enquanto ele está aberto. Os marcados com ★ precisam do [ajudante](#o-ajudante); no app, eles mostram se o ajudante está ligado agora.
 
 **Jogos**
 
@@ -37,23 +37,24 @@ Em cada jogo ou app da lista, o botão de opções liga recursos que valem só e
 - **Mouse como toque** ★: o mouse vira um dedo, para jogos que só aceitam toque.
 - **Layout Xbox** ★: troca A⇄B e X⇄Y, para controles no padrão Nintendo.
 - **Controle é o jogador 1** ★: para jogos (como os feitos com SDL) que pegam o teclado ou o controle de TV como jogador 1. Ao abrir o jogo, teclado e controle de TV são reconectados e vão para o fim da fila.
+- **Tela cheia no DeX** ★: estica na TV os jogos que só abrem numa janela do tamanho do celular (Final Fantasy IV).
 - **Controle na tela do celular** ★: no DeX sem fio, a tela do celular vira um controle, com layouts clássico, analógico, mouse e teclado. Com cabo, o celular fica normal.
 
 **Assistir**
 
 - **Tela cheia no DeX** ★: mantém o app esticado e deitado na TV, mesmo quando ele tenta voltar para janela (Netflix).
-- **Controle como mouse** ★: analógico esquerdo move o mouse, Y clica, X é o botão direito, analógico direito rola.
+- **Controle como mouse** ★: analógico esquerdo move o mouse, R2 clica, L2 é o botão direito; analógico direito controla volume (cima/baixo) e faixa (direita/esquerda). Direcional, A, B, X e Y continuam normais.
 - **Sempre deitado** ao espelhar.
 
 **Em qualquer app aberto pelo DeXperience**
 
-- **L3 + R3** ★ (os dois analógicos apertados juntos): volta ao DeXperience, ou fecha o app e volta. Escolha em Configurações.
+- **L3 + R3** ★ (os dois analógicos apertados juntos): volta ao DeXperience, ou fecha o app e volta. Escolha em Configurações. Ao voltar, o controle já está normal (sem botões trocados nem modo mouse).
 
 ## O ajudante
 
 Algumas coisas o Android só deixa fazer com permissões que um app comum não tem. O **ajudante** é um pequeno processo, dentro do próprio APK, que roda com as permissões do `adb`. Ele não precisa de root, só aceita conexão do DeXperience e para quando o celular reinicia.
 
-Para ligá-lo, conecte o celular ao PC com a depuração USB ligada e rode `ajudante/ligar-ajudante.bat` (Windows) ou `ajudante/ligar-ajudante.sh`. O comando também está em **Configurações → Ajudante**, pronto para copiar. Depois de reiniciar o celular, rode de novo.
+Para ligá-lo, conecte o celular ao PC com a depuração USB ligada e rode `ajudante/ligar-ajudante.bat` (Windows) ou `ajudante/ligar-ajudante.sh`. O comando também está em **Configurações → Ajudante**, pronto para copiar. O script liga junto um vigia (`dexperience-vigia.sh`) que religa o ajudante em 3 s se ele cair, e anota o motivo em `/data/local/tmp/dexperience-ajudante.log`. Depois de reiniciar o celular, rode de novo.
 
 ## Controle, teclado e mouse
 

@@ -51,14 +51,23 @@ final class Pad {
 
     private final boolean mSwapAB, mSwapXY;
     /**
-     * "Controle como mouse" (Assistir): the left stick moves a mouse, Y clicks, X right-clicks,
-     * the right stick scrolls; the D-pad, A, B and the rest stay a controller.
+     * "Controle como mouse" (Assistir): the left stick moves a mouse, R2 clicks, L2 right-clicks;
+     * the right stick is the media remote (up/down volume, right/left next/previous track).
+     * The D-pad, A, B, X, Y and the rest stay a controller, so apps' own buttons keep working.
      */
     private final boolean mMouse;
-    private Hid mMouseHid;
-    private float mLx, mLy, mRy, mAccX, mAccY;
+    private Hid mMouseHid, mMediaHid;
+    private float mLx, mLy, mRx, mRy, mAccX, mAccY;
     private int mMouseBtns;
-    private long mLastTick, mLastWheel;
+    private long mLastTick, mLastVol;
+    private boolean mTrackArmed = true;
+    /** Consumer control: bit 0 volume up, 1 volume down, 2 next track, 3 previous track. */
+    private static final byte[] MEDIA_DESCRIPTOR = bytes(
+            0x05, 0x0C, 0x09, 0x01, 0xA1, 0x01,
+            0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x04,
+            0x09, 0xE9, 0x09, 0xEA, 0x09, 0xB5, 0x09, 0xB6, 0x81, 0x02,
+            0x95, 0x04, 0x81, 0x01,
+            0xC0);
     private static final byte[] MOUSE_DESCRIPTOR = bytes(
             0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x09, 0x01, 0xA1, 0x00,
             0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x95, 0x03, 0x75, 0x01, 0x81, 0x02,
@@ -122,6 +131,9 @@ final class Pad {
             mMouseHid = new Hid();
             if (!mMouseHid.create("DeXperience Controle como mouse", 0x1209, 0x0def, 0x100, MOUSE_DESCRIPTOR))
                 mMouseHid = null;
+            mMediaHid = new Hid();
+            if (!mMediaHid.create("DeXperience Controle como mouse (mídia)", 0x1209, 0x0df0, 0x100, MEDIA_DESCRIPTOR))
+                mMediaHid = null;
         }
         mRun = true;
         mThread = new Thread(this::loop, "pad");
@@ -137,6 +149,7 @@ final class Pad {
         for (Dev d : mDevs) close(d);
         mDevs.clear();
         if (mMouseHid != null) { mMouseHid.destroy(); mMouseHid = null; }
+        if (mMediaHid != null) { mMediaHid.destroy(); mMediaHid = null; }
     }
 
     private static void close(Dev d) {
@@ -331,7 +344,7 @@ final class Pad {
                 for (Dev d : mDevs) {
                     try { while (Os.read(d.uhid, junk, 0, junk.length) > 0) { } } catch (ErrnoException ignored) { }
                 }
-                boolean moving = mMouseHid != null && (Math.abs(mLx) > DEAD || Math.abs(mLy) > DEAD || Math.abs(mRy) > 0.5f);
+                boolean moving = mMouseHid != null && (Math.abs(mLx) > DEAD || Math.abs(mLy) > DEAD || Math.abs(mRx) > 0.5f || Math.abs(mRy) > 0.5f || !mTrackArmed);
                 int n0 = Os.poll(polls, moving ? 12 : 200);
                 if (mMouseHid != null) mouseTick();
                 if (n0 <= 0) continue;
@@ -362,6 +375,7 @@ final class Pad {
     }
 
     private static final int BTN_SOUTH = 0x130, BTN_EAST = 0x131, BTN_NORTH = 0x133, BTN_WEST = 0x134;
+    private static final int BTN_TL2 = 0x138, BTN_TR2 = 0x139;
 
     private int swap(int code) {
         if (mSwapAB && code == BTN_SOUTH) return BTN_EAST;
@@ -374,10 +388,8 @@ final class Pad {
     private void key(Dev d, int code, int value) {
         if (value == 2) return;                       // auto-repeat
         Hotkey.key(d.path, code, value);
-        if (mMouseHid != null && (swap(code) == BTN_WEST || swap(code) == BTN_NORTH)) {
-            int b = swap(code) == BTN_WEST ? 1 : 2;   // Y: click, X: right click
-            if (value != 0) mMouseBtns |= b; else mMouseBtns &= ~b;
-            mouse(0, 0, 0);
+        if (mMouseHid != null && (code == BTN_TL2 || code == BTN_TR2)) {
+            click(code == BTN_TR2 ? 1 : 2, value != 0);   // R2: click, L2: right click
             return;
         }
         int bit = swap(code) - BTN_SOUTH;
@@ -394,8 +406,10 @@ final class Pad {
             switch (code) {
                 case 0x00: mLx = v * 2 - 1; return;   // left stick: the mouse
                 case 0x01: mLy = v * 2 - 1; return;
-                case 0x05: mRy = v * 2 - 1; return;   // right stick up/down: scrolling
-                case 0x02: return;
+                case 0x02: mRx = v * 2 - 1; return;   // right stick: media
+                case 0x05: mRy = v * 2 - 1; return;
+                case 0x09: trigger(1, v); return;     // R2: click
+                case 0x0a: trigger(2, v); return;     // L2: right click
                 default: break;
             }
         }
@@ -425,12 +439,43 @@ final class Pad {
         int dx = (int) Math.max(-127, Math.min(127, mAccX)), dy = (int) Math.max(-127, Math.min(127, mAccY));
         mAccX -= dx;
         mAccY -= dy;
-        int wheel = 0;
-        if (Math.abs(mRy) > 0.5f && now - mLastWheel > 120_000_000L) {
-            wheel = mRy < 0 ? 1 : -1;                 // stick up scrolls up
-            mLastWheel = now;
+        if (dx != 0 || dy != 0) mouse(dx, dy, 0);
+        mediaTick(now);
+    }
+
+    /** Right stick: held up/down changes the volume step by step, a push right/left skips once. */
+    private void mediaTick(long now) {
+        if (mMediaHid == null) return;
+        boolean vertical = Math.abs(mRy) >= Math.abs(mRx);
+        if (vertical && Math.abs(mRy) > 0.6f) {
+            if (now - mLastVol > 180_000_000L) {
+                media(mRy < 0 ? 1 : 2);               // stick up: louder
+                mLastVol = now;
+            }
+        } else if (!vertical && Math.abs(mRx) > 0.7f) {
+            if (mTrackArmed) {
+                media(mRx > 0 ? 4 : 8);               // right: next, left: previous
+                mTrackArmed = false;
+            }
         }
-        if (dx != 0 || dy != 0 || wheel != 0) mouse(dx, dy, wheel);
+        if (Math.abs(mRx) < 0.3f) mTrackArmed = true;
+    }
+
+    private void media(int bit) {
+        mMediaHid.input(new byte[] { (byte) bit }, 1);
+        mMediaHid.input(new byte[] { 0 }, 1);
+    }
+
+    private void click(int bit, boolean down) {
+        if (((mMouseBtns & bit) != 0) == down) return;
+        if (down) mMouseBtns |= bit; else mMouseBtns &= ~bit;
+        mouse(0, 0, 0);
+    }
+
+    /** Analog triggers: pressed past the middle, let go below a third (no flicker in between). */
+    private void trigger(int bit, float v) {
+        if (v > 0.5f) click(bit, true);
+        else if (v < 0.3f) click(bit, false);
     }
 
     /** Pixels per second: slow near the middle for aiming, fast at the edge. */
